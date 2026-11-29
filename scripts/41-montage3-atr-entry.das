@@ -83,6 +83,31 @@ $rt   = $m.Route;
 $acct = $m.Account;
 
 if ($atr == 0)   { MsgLog("LONG refused: no ATR(14)"); MsgBox("no ATR(14) - check study"); return; }
+
+// ---- refuse a stale chart (added 2026-11-29) ----------------
+// 11-23 the chart still showed Fri 11-20 19:54 bars at the open: ATR(14)
+// read about 0.6 against a live 2.3-6.8, so size came out 4-8x and every
+// stop sat inside the noise. The last bar on the chart must be from the last
+// $staleSec seconds by the DAS clock. Bar Time reads "YYYYMMDD HH:MM:SS";
+// SubString is 0-based, end exclusive [D hotkeys guide p.27]. GetSecond() is
+// seconds since midnight on the same ET clock as the log [V LOG/261123: log
+// 09:45:11, bar 20261120 19:54:00]. On a live chart GetBar(-1) runs a few
+// minutes behind [V LOG/261124: 09:33:08, GetBar(-2) 09:28], so 600 s.
+// Time of day only: there is no date function. A chart frozen at the prior
+// close (16:00-20:00) fails in regular hours; it could pass only in that
+// same window the next evening. Thin after-hours tape can trip it: that is
+// a refusal, nothing is sent. Replay: set $M3_STALE_OK = 1 by hand first.
+// UNTESTED [I]: SubString-to-number, and the age on a live paper chart.
+$staleSec = 600;
+$bt  = "" + $c.GetBar(-1).Time;
+$bts = SubString($bt, 9, 11) * 3600;
+$bts = $bts + SubString($bt, 12, 14) * 60;
+$bts = $bts + SubString($bt, 15, 17) * 1;
+$age = GetSecond() - $bts;
+if ($M3_STALE_OK != 1) {
+  if ($age > $staleSec) { MsgLog("LONG refused: chart stale, last bar ", $bt, " age ", $age, " s"); MsgBox("montage3_chart1 is stale (" + $bt + ") - reload the chart"); return; }
+  if ($age < -60) { MsgLog("LONG refused: chart stale, last bar ", $bt, " age ", $age, " s"); MsgBox("montage3_chart1 is stale (" + $bt + ") - reload the chart"); return; }
+}
 if ($sym == "")  { MsgLog("LONG refused: no symbol"); MsgBox("no symbol"); return; }
 if ($px == 0)    { MsgLog("LONG refused: no ASK"); MsgBox("no ASK"); return; }
 if ($rt == "")   { MsgLog("LONG refused: no route"); MsgBox("no route on montage3"); return; }
@@ -264,6 +289,31 @@ $rt   = $m.Route;
 $acct = $m.Account;
 
 if ($atr == 0)   { MsgLog("SHORT refused: no ATR(14)"); MsgBox("no ATR(14) - check study"); return; }
+
+// ---- refuse a stale chart (added 2026-11-29) ----------------
+// 11-23 the chart still showed Fri 11-20 19:54 bars at the open: ATR(14)
+// read about 0.6 against a live 2.3-6.8, so size came out 4-8x and every
+// stop sat inside the noise. The last bar on the chart must be from the last
+// $staleSec seconds by the DAS clock. Bar Time reads "YYYYMMDD HH:MM:SS";
+// SubString is 0-based, end exclusive [D hotkeys guide p.27]. GetSecond() is
+// seconds since midnight on the same ET clock as the log [V LOG/261123: log
+// 09:45:11, bar 20261120 19:54:00]. On a live chart GetBar(-1) runs a few
+// minutes behind [V LOG/261124: 09:33:08, GetBar(-2) 09:28], so 600 s.
+// Time of day only: there is no date function. A chart frozen at the prior
+// close (16:00-20:00) fails in regular hours; it could pass only in that
+// same window the next evening. Thin after-hours tape can trip it: that is
+// a refusal, nothing is sent. Replay: set $M3_STALE_OK = 1 by hand first.
+// UNTESTED [I]: SubString-to-number, and the age on a live paper chart.
+$staleSec = 600;
+$bt  = "" + $c.GetBar(-1).Time;
+$bts = SubString($bt, 9, 11) * 3600;
+$bts = $bts + SubString($bt, 12, 14) * 60;
+$bts = $bts + SubString($bt, 15, 17) * 1;
+$age = GetSecond() - $bts;
+if ($M3_STALE_OK != 1) {
+  if ($age > $staleSec) { MsgLog("SHORT refused: chart stale, last bar ", $bt, " age ", $age, " s"); MsgBox("montage3_chart1 is stale (" + $bt + ") - reload the chart"); return; }
+  if ($age < -60) { MsgLog("SHORT refused: chart stale, last bar ", $bt, " age ", $age, " s"); MsgBox("montage3_chart1 is stale (" + $bt + ") - reload the chart"); return; }
+}
 if ($sym == "")  { MsgLog("SHORT refused: no symbol"); MsgBox("no symbol"); return; }
 if ($px == 0)    { MsgLog("SHORT refused: no BID"); MsgBox("no BID"); return; }
 if ($rt == "")   { MsgLog("SHORT refused: no route"); MsgBox("no route on montage3"); return; }
