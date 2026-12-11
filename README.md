@@ -19,7 +19,7 @@ entirely in one 40-page PDF. This repo is what that language is actually good fo
 | `docs/CMD-API-TESTING.md` | Driving and observing hotkey scripts from Python over the CMD API |
 | `tools/das_script_test.py` | The harness: inject script, read DAS's log, clear error dialogs, fetch bars; `doctor` is the preflight |
 | `tools/das_alerts.py` | DAS price alerts over the CMD API: dry-run by default, idempotent `--send`, IsObj-guarded read-back, log audit (`docs/CMD-API-ALERTS.md`) |
-| `tools/das_layout.py` | Builds DAS windows by script from a JSON layout: create, name, size, place, chart symbol/timeframe/`.cst`, montage clones with buttons, button faces; dry-run by default (`docs/LAYOUT-BY-SCRIPT.md`) |
+| `tools/das_layout.py` | Configures DAS windows by script from a JSON layout: size, place, link colour, chart symbol/timeframe/`.cst`, button faces. Never creates or names a window: it reports missing ones for the operator to open and name by hand. Dry-run by default (`docs/LAYOUT-BY-SCRIPT.md`) |
 | `tools/gen_cst.py` | Copies a saved chart setting (`.cst`) and patches moving-average periods, types and study names (the names `GetStudyVal()` uses); `list` shows a file's studies (`docs/LAYOUT-BY-SCRIPT.md`) |
 | `tools/gen_htk.py` | Reads and writes DAS `.htk` hotkey files; builds dashboard hotkeys from `scripts/htk/*.json` into `scripts/local/` |
 | `tools/four_box_feeder.py` | Writes Market Vision's SPY four-box read into the `dash_box` hot button over the CMD API; UNAVAILABLE when there is no fresh read. Display only |

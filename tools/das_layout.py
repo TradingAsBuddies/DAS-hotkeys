@@ -2,13 +2,16 @@
 """Build DAS windows from a layout file, entirely by executed scripts.
 
 A layout file (JSON, kept in the gitignored scripts/local/) lists windows. For each one this
-tool writes the hotkey script that creates it, names it, sizes and places it, and fills it:
-a symbol, a chart timeframe, a saved chart setting (.cst, which carries the studies), and
-the faces of its hot buttons. A montage's buttons come from a template window copied with
-DuplicateWindow, because no script command creates a button (WISDOM, 2026-11-18).
+tool writes the hotkey script that sizes and places it and fills it: a symbol, a chart
+timeframe, a saved chart setting (.cst, which carries the studies), and the faces of its hot
+buttons. It never creates or names a window. NewWindow + no-argument GetWindowObj() + .name
+renamed existing windows over the CMD API (2026-11-19) and from pressed hotkeys (2026-12-11),
+whatever the Wait() or the newest-window check (docs/DEFAULT-DESKTOP.md). So the operator
+opens each window, or duplicates the template for a clone, and names it by hand; a missing
+window is reported with that instruction.
 
   das_layout.py build FILE                 dry run: print every SCRIPT line, send nothing
-  das_layout.py build FILE --send          create missing windows, confirm each by name
+  das_layout.py build FILE --send          report missing windows, configure new ones by name
   das_layout.py build FILE --send --reconfigure   also re-apply geometry and content
   das_layout.py check FILE                 which of the file's windows exist (live)
   das_layout.py close FILE --send          close the file's windows, and only those
@@ -53,7 +56,6 @@ CLONABLE = {"montage", "chart", "timesale", "option"}       # DuplicateWindow, h
 COLORS = {"red", "green", "yellow", "blue", "gray", "black", "white"}   # [V] 11-18, P11
 DESKTOP = re.compile(r"\b(SaveDesktop|SaveLayout|ClearDesktop|SwitchDesktop|LoadDesktop|"
                      r"Close|Reset|Panic)\b", re.I)
-WAIT_MS = 500                                   # NewWindow is asynchronous [V 2026-09-20]
 
 
 class LayoutError(ValueError):
@@ -195,29 +197,20 @@ def load_layout(path: Path, cst_dir: Path | None = None) -> list[Win]:
 
 # ── payloads: (window the SCRIPT runs in, script text) ───────────────────────
 
-def create_payload(w: Win) -> tuple[str, str]:
-    """Make the window, and nothing else. DAS builds it only after the script returns:
-    on 2026-11-19 a `Wait(500)` inside the same script still let GetWindowObj() return the
-    PREVIOUS newest window, and three names landed one window late, one of them on DAS's
-    Internal Message window [V 10:19]. So creation, the check and the naming are separate
-    sends with a pause between."""
-    if w.clone:
-        # Runs inside the template, so DuplicateWindow copies it with its buttons [D].
-        return w.clone, "DuplicateWindow;"
-    return "GLOBALSCRIPT", f"NewWindow {w.type};"
+def missing_note(w: Win) -> str:
+    """What the operator does by hand for a window that does not exist. No script names a
+    window it created: the name lands on whatever GetWindowObj() returns (2026-12-11)."""
+    how = (f"duplicate {w.clone} from its menu" if w.clone
+           else f"open a {w.type}")
+    return f"{how}, right-click its title bar > Name = {w.name}, then run again"
 
 
-def probe_payload(tag: str, name: str | None = None) -> str:
-    """Log kind and name of the newest window, or of a named one. Logging the object gives
-    its class: Obj:TradeWindowObject (montage), Obj:ChartWindowObject (chart), with no
-    script error [V 2026-11-19 10:58]. Reading .BID on a chart logs ScriptError:1."""
-    get = f'GetWindowObj("{name}")' if name else "GetWindowObj()"
-    return (f'$lw = {get}; if (isObject($lw)) {{ MsgLog("{tag}=", $lw, "|", $lw.name); }} '
+def probe_payload(tag: str, name: str) -> str:
+    """Log kind and name of a named window. Logging the object gives its class:
+    Obj:TradeWindowObject (montage), Obj:ChartWindowObject (chart), with no script error
+    [V 2026-11-19 10:58]. Reading .BID on a chart logs ScriptError:1."""
+    return (f'$lw = GetWindowObj("{name}"); if (isObject($lw)) {{ MsgLog("{tag}=", $lw, "|", $lw.name); }} '
             f'else {{ MsgLog("{tag}=NOOBJ"); }}')
-
-
-def name_payload(w: Win) -> str:
-    return f'$lw = GetWindowObj(); if (isObject($lw)) {{ $lw.name = "{w.name}"; }}'
 
 
 KIND = {"Montage": "Obj:TradeWindowObject", "Chart": "Obj:ChartWindowObject"}
@@ -228,20 +221,6 @@ def kind_ok(w: Win, kind: str) -> bool:
     if w.type in KIND:
         return kind == KIND[w.type]
     return kind.startswith("Obj:") and kind not in KIND.values()
-
-
-def newest_ok(w: Win, value: str | None) -> str | None:
-    """None when the newest window is the one just made; otherwise why not. A fresh window
-    has no name; a DuplicateWindow copy carries its template's name [D]."""
-    if value is None or value == "NOOBJ" or "|" not in value:
-        return f"no newest window ({value})"
-    kind, name = value.split("|", 1)
-    want = w.clone or ""
-    if name.strip().lower() != want.lower():
-        return f"newest window is named {name.strip()!r}, not a fresh {w.type}"
-    if not kind_ok(w, kind):
-        return f"newest window is a {kind.strip()!r}, not a {w.type}"
-    return None
 
 
 def config_payload(w: Win) -> tuple[str, str] | None:
@@ -303,47 +282,34 @@ def screen(payload: str) -> None:
 
 
 def all_payloads(w: Win, tag: str = "lay") -> list[tuple[str, str]]:
-    """Dry-run view, in send order."""
-    out = [create_payload(w), ("GLOBALSCRIPT", probe_payload(tag)), ("GLOBALSCRIPT", name_payload(w))]
+    """Dry-run view, in send order. Nothing here creates or names a window."""
     c = config_payload(w)
-    if c:
-        out.append(c)
-    return out + button_payloads(w)
+    return ([c] if c else []) + button_payloads(w)
 
 
 def standalone(wins: list[Win]) -> str:
-    """One script for a hotkey or the Desktop Load Script: create what is missing, then
-    configure everything. UNVERIFIED: over the CMD API, GetWindowObj() after NewWindow and
-    Wait(500) in one script returned the previous window [V 2026-11-19]. A pressed hotkey
-    worked on 2026-09-20, so the header tells the operator to check names after one run."""
-    lines = ["// generated by tools/das_layout.py; bind to a hotkey, run once, then",
-             "// File > Save Desktop so the window names survive a restart.",
-             "// CHECK each window's name after the first run: over the CMD API on 2026-11-19",
-             "// GetWindowObj() returned the previous window. Use `das_layout.py build --send`."]
+    """One script for a hotkey or the Desktop Load Script: report each missing window and
+    configure each present one. It creates and names nothing (see the module docstring)."""
+    lines = ["// generated by tools/das_layout.py; bind to a hotkey or paste into the",
+             "// Desktop Load Script. Creates nothing: open and name missing windows by hand",
+             "// (a script that names a window it created renames the wrong one, 2026-12-11)."]
     for w in wins:
         lines.append(f'$lw = GetWindowObj("{w.name}");')
         lines.append("if (isObject($lw) == 0) {")
-        if w.clone:
-            lines.append(f"  FocusWindow {w.clone};")
-            lines.append("  DuplicateWindow;")
-        else:
-            lines.append(f"  NewWindow {w.type};")
-        lines += [f"  Wait({WAIT_MS});", "  $lw = GetWindowObj();",
-                  f'  $lw.name = "{w.name}";', "}"]
-        rest = [config_payload(w)] + button_payloads(w)
-        if any(rest):
-            lines.append(f"FocusWindow {w.name};")
-        for p in rest:
-            if p:
-                lines.append(p[1])
-    lines.append(f'MsgLog("das_layout built {len(wins)} window(s)");')
+        lines.append(f'  MsgLog("das_layout MISSING {w.name}: {missing_note(w)}");')
+        lines.append("}")
+        rest = [p for p in [config_payload(w)] + button_payloads(w) if p]
+        if rest:
+            lines.append("if (isObject($lw) == 1) {")
+            lines.append(f"  FocusWindow {w.name};")
+            lines += [f"  {p[1]}" for p in rest]
+            lines.append("}")
+    lines.append(f'MsgLog("das_layout checked {len(wins)} window(s)");')
     text = "\n".join(lines) + "\n"
     code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("//"))
-    screen(code.replace("FocusWindow", "").replace("DuplicateWindow", ""))
+    screen(code.replace("FocusWindow", ""))
     return text
 
-
-# ── live ─────────────────────────────────────────────────────────────────────
 
 def _errors(cur: LogCursor) -> list[str]:
     return cur.new_lines(("Error",))
@@ -358,7 +324,7 @@ def send(wins: list[Win], reconfigure: bool) -> int:
     except NoConnection as e:
         print(f"NO CONNECTION: {e}", file=sys.stderr)
         return 2
-    made = kept = failed = 0
+    made = kept = failed = missing = 0
     try:
         for w in wins:
             try:
@@ -367,33 +333,18 @@ def send(wins: list[Win], reconfigure: bool) -> int:
                     print(f"present  {w.name}  (not touched; --reconfigure re-applies)")
                     kept += 1
                     continue
-                if w.clone and not present and not das.exists(w.clone):
-                    print(f"FAIL     {w.name}: template {w.clone} does not exist")
-                    failed += 1
+                if not present:
+                    print(f"MISSING  {w.name}: {missing_note(w)}")
+                    missing += 1
                     continue
                 cur = LogCursor()
                 bad = None
-                if not present:
-                    win, text = create_payload(w)
-                    reply = das.script(win, text, 0.6)
-                    if "does not exist" in reply or "Wrong command" in reply:
-                        bad = reply.strip()[:120]
-                    else:
-                        time.sleep(1.5)
-                        tag = f"lay{int(time.time() * 1000) % 10_000_000}"
-                        das.script("GLOBALSCRIPT", probe_payload(tag), 0.4)
-                        bad = newest_ok(w, read_log_value(tag, tries=6))
-                        if bad:
-                            bad += "; nothing renamed. A new window may be left unnamed"
-                        else:
-                            das.script("GLOBALSCRIPT", name_payload(w), 0.4)
-                if bad is None:
-                    tag = f"lay{int(time.time() * 1000) % 10_000_000}"
-                    das.script(w.name, probe_payload(tag, w.name), 0.4)
-                    v = read_log_value(tag, tries=6)
-                    if v is None or "|" not in v:
-                        bad = "no window answers to the name after naming"
-                    elif not kind_ok(w, v.split("|", 1)[0]):
+                tag = f"lay{int(time.time() * 1000) % 10_000_000}"
+                das.script(w.name, probe_payload(tag, w.name), 0.4)
+                v = read_log_value(tag, tries=6)
+                if v is None or "|" not in v:
+                    bad = "no window answers to the name"
+                elif not kind_ok(w, v.split("|", 1)[0]):
                         bad = f"the window named {w.name} is a {v.split('|', 1)[0].strip()!r}, not a {w.type}; not configured"
                 if bad is None:
                     for win, text in [c for c in [config_payload(w)] if c] + button_payloads(w):
@@ -406,18 +357,17 @@ def send(wins: list[Win], reconfigure: bool) -> int:
                     print(f"FAIL     {w.name}: {bad}")
                     failed += 1
                 else:
-                    print(f"{'updated ' if present else 'created '} {w.name}  ({w.type}"
-                          f"{' from ' + w.clone if w.clone else ''}, kind checked)")
+                    print(f"updated  {w.name}  ({w.type}, kind checked)")
                     made += 1
             except (NoConnection, RuntimeError, OSError) as e:
                 print(f"FAIL     {w.name}: {e}")
                 failed += 1
     finally:
         das.close()
-    print(f"{made} built, {kept} already present, {failed} failed")
-    if made:
+    print(f"{made} configured, {kept} already present, {missing} missing, {failed} failed")
+    if made or missing:
         print("Window names are lost on restart until File > Save Desktop (operator's step).")
-    return 1 if failed else 0
+    return 1 if failed or missing else 0
 
 
 def cmd_check(wins: list[Win]) -> int:
@@ -497,7 +447,7 @@ def main() -> int:
         for w in wins:
             for win, t in all_payloads(w):
                 print(f"SCRIPT {win} {t}")
-        print(f"dry run: {len(wins)} window(s); add --send to build them", file=sys.stderr)
+        print(f"dry run: {len(wins)} window(s); add --send to configure them", file=sys.stderr)
         return 0
     return send(wins, a.reconfigure)
 

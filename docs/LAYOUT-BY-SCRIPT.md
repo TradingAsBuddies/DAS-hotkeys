@@ -13,14 +13,14 @@ named, **[D]** documented in a manual, **[I]** inferred and untested.
 | Part | Script | Evidence |
 |---|---|---|
 | A window of any type | `NewWindow Montage` (or Chart, TimeSale, MarketView, Position, …) | **[V]** 2026-09-20, `10-ensure-default-desktop.das` |
-| Its name | A **separate** send after a pause: `$w = GetWindowObj(); $w.name = "x";`. Over the CMD API on 2026-11-19, `Wait(500)` in the same script as `NewWindow` still returned the previous newest window. Three names landed one window late, one of them on DAS's Internal Message window. The tool now creates, pauses, checks the newest window's name and kind, then names it | **[V]** 2026-11-19 10:19 (failure), fix not yet run live |
+| Its name | **Not by script.** `$w = GetWindowObj(); $w.name = "x";` after `NewWindow` put the name on an existing window: over the CMD API on 2026-11-19 (three names one window late, one on DAS's Internal Message window), and from pressed hotkeys on 2026-12-11 (the montage renamed `hidden_chart1`). The tool creates and names nothing; the operator opens each window and names it by hand (right-click title bar → Name). Renaming a window addressed **by name** is safe | **[V]** 2026-11-19 10:19, 2026-12-11 (`docs/DEFAULT-DESKTOP.md`) |
 | Size and place | `SetPopOut Y; WSize w h; WPos x y;`. Size before move | **[V]** 2026-09-20 |
 | Title bar | `TitleBar Y` or `TitleBar N` | **[D]** adv guide p.9 |
 | Montage symbol | `$w.SYMBOL = "SPY";` | **[V]** `10-ensure` |
 | Chart symbol | `Symbol SPY` | **[D]** hotkeys guide p.15 |
 | Chart timeframe | `MinuteChart 5 10d`, `DayChart 1d 150d` | **[D]** hotkeys guide p.15 |
 | Chart studies, colours, panes | `LoadSetting ema9-and-sma34.cst`, a file saved from the chart's menu. `.cst` is binary, so the tool loads files you already saved and never writes one | **[D]** p.15. The install holds 9 `.cst` files |
-| A montage with its buttons and their scripts | `DuplicateWindow`, run inside a template window, then rename the copy | **[D]** hot buttons guide p.12–13 |
+| A montage with its buttons and their scripts | `DuplicateWindow` on a template window, then name the copy by hand: renaming it by script has the same race | **[D]** hot buttons guide p.12–13 |
 | A button's face | `GetCustButObj("dash_box")`, then `.text`, `.BkColor`, `.FgColor` | **[V]** 2026-11-18 |
 | A button's action | The button runs `ExecHotkey("name");`, and `tools/gen_htk.py` writes that hotkey | **[V]** format 2026-11-19; loading it is L3 |
 | Linking windows | `$w.LinkColor = "Blue";` on each window. Same colour means linked: a montage symbol change moved the chart, and after the chart was set to Green it stayed put. `LinkTo` (mouse drag) is not needed | **[V]** 2026-11-19, drill windows with a control |
@@ -109,27 +109,28 @@ may contradict the statement above that no command adds a study.
 
 ```sh
 tools/das_layout.py build scripts/layout/example.json          # dry run: every SCRIPT line
-tools/das_layout.py build FILE --send                          # create missing windows
+tools/das_layout.py build FILE --send                          # report missing, configure new ones
 tools/das_layout.py build FILE --send --reconfigure            # also re-apply place and content
 tools/das_layout.py check FILE                                 # which windows exist
 tools/das_layout.py close FILE --send                          # close this file's windows only
 tools/das_layout.py script FILE -o scripts/local/layout.das    # one script for a hotkey
 ```
 
-- `--send` skips a window whose name already answers. It confirms each new window by name,
-  and reads the DAS log for script errors.
+- `--send` never creates or names a window. A missing name is reported with what to open and
+  what to name it. A present window is configured only once (again with `--reconfigure`), and
+  only after its kind is checked by name; the DAS log is read for script errors.
 - It refuses order tokens, and the commands `SaveDesktop`, `SaveLayout`, `ClearDesktop`,
   `SwitchDesktop` and `Close`, in any payload it builds.
 - The `.cst` names are checked against the install before anything is sent.
-- `script` writes the same layout as one hotkey script, for the Desktop Load Script or a key
-  pressed once.
+- `script` writes the same layout as one hotkey script, for the Desktop Load Script or a key:
+  it logs each missing window and configures each present one.
 
 ## Live drills (paper, and not while trading: every new window takes focus)
 
-1. `build scripts/layout/example.json --send` with the `lay_m2` entry removed. Expect three
-   `created` lines, and the charts showing the studies from their `.cst` files.
-2. Run it again. Expect `present` for every window.
-3. Put `lay_m2` back. Does `DuplicateWindow` run from `SCRIPT montage1` and rename the copy,
-   leaving `montage1` in place **[I]**? Does the copy keep its buttons?
+1. `build scripts/layout/example.json --send` with nothing open. Expect four `MISSING` lines,
+   each saying what to open and what to name it, and nothing created.
+2. Open and name `lay_m1`, `lay_c1`, `lay_c5` by hand; duplicate `montage1` and name the copy
+   `lay_m2`. Run again: expect `updated` for each, and the charts showing their `.cst` studies.
+3. Run it again. Expect `present` for every window. Does the `lay_m2` copy keep its buttons?
 4. `close scripts/layout/example.json --send`. Expect every `lay_` window gone and
    `montage1` untouched.

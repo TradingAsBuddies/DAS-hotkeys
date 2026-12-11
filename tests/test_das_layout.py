@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from das_layout import (LayoutError, all_payloads, config_payload, create_payload,  # noqa: E402
-                        load_layout, make_window, newest_ok, probe_payload, screen,
+from das_layout import (LayoutError, all_payloads, config_payload,  # noqa: E402
+                        load_layout, make_window, missing_note, probe_payload, screen,
                         standalone)
 
 EXAMPLE = Path(__file__).resolve().parent.parent / "scripts" / "layout" / "example.json"
@@ -52,31 +52,25 @@ class Validation(unittest.TestCase):
 
 
 class Payloads(unittest.TestCase):
-    def test_create_is_a_send_of_its_own(self):
-        # 2026-11-19: a name in the same script landed one window late.
-        self.assertEqual(create_payload(make_window({"name": "c", "type": "Chart"})),
-                         ("GLOBALSCRIPT", "NewWindow Chart;"))
+    def test_nothing_creates_or_names_a_window(self):
+        # 2026-12-11: NewWindow + GetWindowObj() + .name renamed existing windows.
+        for w in load_layout(EXAMPLE):
+            for _, p in all_payloads(w):
+                with self.subTest(w.name, p=p):
+                    self.assertNotIn("NewWindow", p)
+                    self.assertNotIn("DuplicateWindow", p)
+                    self.assertNotIn("GetWindowObj()", p)
+                    self.assertNotIn(".name =", p)
 
-    def test_clone_runs_inside_the_template(self):
-        self.assertEqual(create_payload(make_window({"name": "m2", "clone": "montage1"})),
-                         ("montage1", "DuplicateWindow;"))
-
-    def test_newest_window_check(self):
-        chart = make_window({"name": "c", "type": "Chart"})
-        mont = make_window({"name": "m", "type": "Montage"})
-        clone = make_window({"name": "m2", "clone": "montage1"})
-        self.assertIsNone(newest_ok(chart, "Obj:ChartWindowObject|"))
-        self.assertIsNone(newest_ok(mont, "Obj:TradeWindowObject|"))
-        self.assertIsNone(newest_ok(clone, "Obj:TradeWindowObject|montage1"))
-        # the 10:19 failure: the newest window was the montage, or Internal Message
-        self.assertIsNotNone(newest_ok(chart, "Obj:TradeWindowObject|"))
-        self.assertIsNotNone(newest_ok(mont, "Obj:WindowObject|"))
-        self.assertIsNotNone(newest_ok(chart, "Obj:ChartWindowObject|lay_m1"))
-        self.assertIsNotNone(newest_ok(chart, None))
-        self.assertIsNotNone(newest_ok(chart, "NOOBJ"))
+    def test_missing_note_says_name_by_hand(self):
+        self.assertIn("open a Chart", missing_note(make_window({"name": "c", "type": "Chart"})))
+        n = missing_note(make_window({"name": "m2", "clone": "montage1"}))
+        self.assertIn("duplicate montage1", n)
+        self.assertIn("Name = m2", n)
 
     def test_probe_guards(self):
-        p = probe_payload("t")
+        p = probe_payload("t", "c")
+        self.assertIn('GetWindowObj("c")', p)
         self.assertLess(p.index("isObject($lw)"), p.index("$lw,"))
 
     def test_config_order(self):
@@ -118,9 +112,11 @@ class Payloads(unittest.TestCase):
 
     def test_standalone_is_multiline_and_guarded(self):
         s = standalone(load_layout(EXAMPLE))
-        self.assertIn('$lw = GetWindowObj("lay_c1");\nif (isObject($lw) == 0) {', s)
-        self.assertIn("  FocusWindow montage1;\n  DuplicateWindow;", s)
-        self.assertNotIn("SaveDesktop", s)
+        self.assertIn('$lw = GetWindowObj("lay_c1");\nif (isObject($lw) == 0) {\n  MsgLog("das_layout MISSING lay_c1', s)
+        self.assertIn('if (isObject($lw) == 1) {\n  FocusWindow lay_c1;', s)
+        code = "\n".join(l for l in s.splitlines() if not l.startswith("//"))
+        for bad in ("NewWindow", "DuplicateWindow", "GetWindowObj()", ".name =", "SaveDesktop"):
+            self.assertNotIn(bad, code)
 
 
 if __name__ == "__main__":
