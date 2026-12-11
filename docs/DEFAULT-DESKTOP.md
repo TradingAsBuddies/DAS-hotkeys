@@ -24,8 +24,11 @@ $myMontage.name = "montageWindow";
 ```
 — *das-advanced-hotkey-guide.pdf p.13*
 
-`GetWindowObj()` with no argument returns the window just created. That is the whole
-mechanism `10-ensure-default-desktop.das` is built on.
+`GetWindowObj()` with no argument is documented to return the window just created, and
+until 2026-12-11 `10-ensure-default-desktop.das` was built on that. On the build it is a
+race (see *2026-12-11* below): the name can land on an existing window. HOTKEY A now only
+checks and parks; the two windows are created and named by hand. Renaming a window that you
+address **by name** is safe.
 
 ## What "hidden" means
 
@@ -46,8 +49,8 @@ ShowAllHiddenWindows;
 ```
 > "Move all hidden windows to the center of the screen." — *das-hotkeys-guide.pdf p.21*
 
-Re-run HOTKEY A of `10` to park it again. It will not be recreated; the name still exists,
-so only the position changes.
+Re-run HOTKEY A of `10` to park it again. It checks first that `hidden_chart1` really is a
+chart and `montage1` is not, and refuses to park otherwise.
 
 ## Verified on David's build, 2026-09-20
 
@@ -69,8 +72,9 @@ the manuals leave open:
    can be throwaway keys; keep C (`ShowAllHiddenWindows`) bound for good.
 3. **If an earlier run left an unnamed montage or chart behind**, close it first, or name it
    by hand (right-click title bar → Name). Otherwise you end up with a spare window.
-4. **Press HOTKEY A.** It creates and names whichever of the two windows is missing, seeds
-   the chart with the montage's symbol, and pops a MsgBox telling you what it did.
+4. **Create the two windows by hand.** Open a montage and a chart; right-click each title bar
+   → Name → `montage1` and `hidden_chart1`. Link both to the same colour so the chart follows
+   the montage's symbol; a chart with no symbol reads 0 from every study.
 5. **File → Save Desktop.** Not optional:
    > "Give Montage window a name and then save desktop so restarting DAS will keep montage
    > name" — *das-advanced-hotkey-guide.pdf p.35*
@@ -78,14 +82,14 @@ the manuals leave open:
    Study Config.
    Study configuration is not scriptable. Name each study in the Name field; that string
    is what `GetStudyVal()` resolves.
-7. **Press HOTKEY A again.** It re-parks the chart on every press, created or not. Then
-   **File → Save Desktop** again.
+7. **Press HOTKEY A.** It checks both windows by type and parks the chart, or logs what is
+   wrong and stops. Then **File → Save Desktop** again.
 8. **Press HOTKEY B** whenever you want proof: it logs `isObject`, title, and name for both
    windows and runs `GetRect` on the chart. The title and name lines must say `montage1`
    and `hidden_chart1`.
 
-`00-fl-desktop-load.das` checks for both names on every startup and pops a MsgBox naming
-whichever is missing. It never creates them.
+`00-fl-desktop-load.das` checks for both names on every startup and reports whichever is
+missing. It never creates them.
 
 ## Constraints specific to this feature
 
@@ -112,3 +116,20 @@ the CMD API; the desktop was then saved. Two script-language facts came out of t
 and are now baked into the scripts: a variable initialised to an empty string does not exist as
 far as DAS is concerned, and a one-line `} else {` fails to load. Neither window needs to be
 popped out for the scripts to find it; only the off-screen parking of `hidden_chart1` does.
+
+## 2026-12-11 — the naming race (DAS 5.8.5.1)
+
+`hidden_chart1` was missing, so HOTKEY A was run: first injected with `SCRIPT montage1`, then
+pressed by hand after a restart. Each time, `GetWindowObj()` after `NewWindow Chart; Wait(500)`
+returned an existing window, and the `.name` line renamed it. By the end the montage was named
+`hidden_chart1`, a non-chart window was named `montage1`, and the park step had sent the
+montage to `WPos 10000 10000` with its title bar off, so it appeared and vanished. A guard
+on `GetWindowTitle()` missed it because 5.8.5.1 returns the real title text.
+
+Repaired without restarting the build: rename by name through a temporary name
+(`hidden_chart1` → `swap_tmp`, `montage1` → `hidden_chart1`, `swap_tmp` → `montage1`),
+`FocusWindow montage1; TitleBar Y; ShowAllHiddenWindows;`, rename the stray window out of the
+way, then a chart opened and named by hand, `LoadSetting` of a `.cst` whose studies carry the
+names the scripts use, and Save Desktop. Evidence and the probes behind it are in
+`docs/CMD-API-TESTING.md`. HOTKEY A was rewritten the same night to check, type-test with
+`.Route`, and park; it no longer creates anything. Not yet run live after the rewrite.

@@ -6,29 +6,41 @@
 //
 // THREE BLOCKS. Bind each to its own hotkey.
 //
-//   HOTKEY A — ENSURE.  Creates and names each window only if no window of
-//              that name exists, then (re)parks hidden_chart1 off-screen.
-//              Safe to press again.
+//   HOTKEY A — CHECK + PARK.  Never creates or names a window (see RACE
+//              below). Checks that montage1 is a montage and hidden_chart1
+//              is a chart, logs what is wrong if not, and only then parks
+//              hidden_chart1 off-screen. Safe to press again.
 //   HOTKEY B — VERIFY.  Read-only. Dumps both window objects and the real
 //              geometry of the hidden chart.
 //   HOTKEY C — SHOW.    One line. Brings every off-screen window, including
 //              hidden_chart1, to the centre of the screen so you can work on
 //              it. Press A afterwards to park it again.
 //
-// AFTER PRESSING A:  File > Save Desktop.
+// CREATING THE WINDOWS IS DONE BY HAND, once:
+//   open a montage and a chart, right-click each title bar > Name =
+//   montage1 / hidden_chart1, add studies to the chart, File > Save Desktop.
 //   "Give Montage window a name and then save desktop so restarting DAS
 //    will keep montage name"                — das-advanced-hotkey-guide.pdf p.35
 //
+// RACE (2026-12-11, DAS 5.8.5.1). Up to this date HOTKEY A created missing
+// windows with NewWindow; Wait(500); GetWindowObj(); .name = "...". The
+// no-argument GetWindowObj() does not reliably return the window just
+// created: it handed back an existing window (the one with focus) three
+// times in one evening, once injected via SCRIPT montage1 and twice pressed
+// by hand. The montage was renamed hidden_chart1, a non-chart window became
+// montage1, and the park step then threw the montage off-screen with its
+// title bar off. No Wait() makes this safe, so no script here names a
+// window it just created. docs/DEFAULT-DESKTOP.md has the account.
+//
+// TYPE CHECK. Reading .Route returns the route on a montage ("REB25L"), and
+// the type string "Obj:ChartWindowObject" on a chart, with no script error
+// [V 2026-12-11, 5.8.5.1, CMD API eval on two montages and two charts]. A
+// window of another type logs ScriptError:1 and returns "Obj:WindowObject".
+// HOTKEY A refuses to park anything that is not a chart.
+//
 // PREREQUISITE: Setup > Other Configuration > "Hotkey Advanced Script" ON.
 //
-// Rationale, what DAS means by "hidden", the full procedure, and the
-// unverified assumptions live in docs/DEFAULT-DESKTOP.md. Read that first.
-//
 // COMMANDS USED, WITH CITATIONS
-//   NewWindow Montage|Chart   das-advanced-hotkey-guide.pdf p.8
-//   GetWindowObj()            "grab the most recently created window"   p.13
-//   $w.name = "..."           p.13 —  $myMontage.name = "montageWindow";
-//   $w.SYMBOL = "..."         p.13 (montage); chart write VERIFIED on build 2026-09-20
 //   GetWindowObj("name")      das-hotkeys-guide.pdf p.26
 //   isObject($w)              "verify the object is valid or not"        p.26
 //   FocusWindow name          das-hotkeys-guide.pdf p.21
@@ -38,80 +50,48 @@
 //   ShowObject()              das-advanced-hotkey-guide.pdf p.14
 //   GetWindowTitle()          das-advanced-hotkey-guide.pdf p.11
 //   MsgBox / MsgLog           das-hotkeys-guide.pdf p.25
-//   Wait(ms)                  das-hotkeys-guide.pdf p.27 — for async operations
 //
-// Geometry is written as literals on purpose. Every manual example passes
-// literals to WPos/WSize/Symbol; whether they expand $variables is not
-// documented, and 06/07/08 string-build their commands for the same reason.
+// HOTKEY A after this rewrite: static lint clean, NOT yet run live.
 // ============================================================================
 
 
-// ---- HOTKEY A : ENSURE ------------------------------------------------------
+// ---- HOTKEY A : CHECK + PARK -----------------------------------------------
 
-// DAS does not register a variable assigned an empty string (ScriptError:1 "variable
-// $DD_CREATED not exist", 2026-09-28), and it rejected a one-line "} else {"
-// ("Missing }", same day). Numeric flags, multi-line nested ifs, no else.
-$DD_M = 0;
-$DD_C = 0;
-
-// ---- montage1 ---------------------------------------------------------------
-// An existing montage1 is left exactly where it is.
-// VERIFIED on build 2026-09-20 (David, HOTKEY B on a fresh desktop): GetWindowObj
-// on a missing name returns a non-object, isObject == 0, no script error. The
-// guards here and in 06/07/08 are sound.
+// Numeric flags, multi-line ifs, no else: DAS does not register a variable
+// assigned "" and rejected a one-line "} else {" (2026-09-28).
+$DD_BAD = 0;
 $dd_m = GetWindowObj("montage1");
-if (isObject($dd_m) == 0) {
-  NewWindow Montage;
-  // FIRST-RUN FAILURE 2026-09-20: without the Wait, GetWindowObj() came back
-  // empty and the script died with "ScriptError:100 Missing Object" at the
-  // .name line, leaving an unnamed montage behind. NewWindow is asynchronous;
-  // the hotkeys guide p.27 says Wait() exists for exactly that.
-  Wait(500);
-  $dd_m = GetWindowObj();
-  if (isObject($dd_m) == 0) {
-    MsgBox("Created a montage but could not grab it to name it." + "\n" +
-           "Right-click its title bar > Name = montage1, then press again.");
-    return;
-  }
-  $dd_m.name = "montage1";
-  SetPopOut Y;
-  WPos 0 0;
-  WSize 520 900;
-  $dd_m.SYMBOL = "SPY";
-  $DD_M = 1;
-}
-
-// ---- hidden_chart1 ----------------------------------------------------------
 $dd_c = GetWindowObj("hidden_chart1");
+if (isObject($dd_m) == 0) {
+  MsgLog("10-ensure: montage1 MISSING. Name your montage montage1 by hand, then Save Desktop.");
+  $DD_BAD = 1;
+}
 if (isObject($dd_c) == 0) {
-  NewWindow Chart;
-  Wait(500);
-  $dd_c = GetWindowObj();
-  if (isObject($dd_c) == 0) {
-    MsgBox("Created a chart but could not grab it to name it." + "\n" +
-           "Right-click its title bar > Name = hidden_chart1, then press again.");
-    return;
-  }
-  $dd_c.name = "hidden_chart1";
-  // Seed a symbol so studies have bars. Montage .SYMBOL is documented (p.13);
-  // the same property on a chart object is not. If the chart stays blank,
-  // set its symbol by hand once and Save Desktop.
-  $dd_sym = $dd_m.SYMBOL;
-  if ($dd_sym == "") { $dd_sym = "SPY"; }
-  $dd_c.SYMBOL = $dd_sym;
-  $DD_C = 1;
+  MsgLog("10-ensure: hidden_chart1 MISSING. Open a chart, name it hidden_chart1 by hand, add studies, then Save Desktop.");
+  $DD_BAD = 1;
+}
+if ($DD_BAD == 1) {
+  return;
 }
 
-// (Re)park the hidden chart EVERY press, created or not, so that after
-// ShowAllHiddenWindows a second press puts it back.
-// "Hidden windows include ... pop out windows that are out of the monitor
-//  display area."                                   — das-hotkeys-guide.pdf p.21
-// MEASURED on build 2026-09-20, GetRect after this block ran WPos then WSize:
-//   6162,10063,6297,10125  = left,top,right,bottom
-// X was clamped from 10000 to 6162 (virtual desktop edge); Y held at 10063, so
-// the window is fully below every monitor: hidden. But the size collapsed to
-// 135x62 instead of 800x600. WSize now runs BEFORE WPos so the window is sized
-// while still on-screen. Re-run HOTKEY B; the rect should read ~800 wide.
+$dd_mt = $dd_m.Route;
+$dd_ct = $dd_c.Route;
+if ($dd_mt == "Obj:ChartWindowObject") {
+  MsgLog("10-ensure: montage1 is a CHART. Names are swapped; fix them by hand before pressing again.");
+  $DD_BAD = 1;
+}
+if ($dd_ct != "Obj:ChartWindowObject") {
+  MsgLog("10-ensure: hidden_chart1 is NOT a chart (", $dd_ct, "). Not parking it; fix the name by hand.");
+  $DD_BAD = 1;
+}
+if ($DD_BAD == 1) {
+  return;
+}
+
+// Park the chart. "Hidden windows include ... pop out windows that are out
+// of the monitor display area."                     — das-hotkeys-guide.pdf p.21
+// MEASURED on build 2026-09-20: X clamps to the virtual desktop edge (6162),
+// Y holds (10063); WSize must run before WPos or the size collapses.
 FocusWindow hidden_chart1;
 SetPopOut Y;
 WSize 800 600;
@@ -120,19 +100,7 @@ TitleBar N;
 
 // Give focus back to the montage so the next unqualified hotkey acts there.
 FocusWindow montage1;
-
-// ---- Report -----------------------------------------------------------------
-$DD_ANY = $DD_M + $DD_C;
-if ($DD_ANY == 0) {
-  MsgLog("10-ensure: montage1 and hidden_chart1 present; hidden_chart1 re-parked");
-}
-if ($DD_ANY > 0) {
-  MsgLog("10-ensure: created montage1=", $DD_M, " hidden_chart1=", $DD_C);
-  MsgBox("10-ensure created a window (see log for which)." + "\n\n" +
-         "NOW: File > Save Desktop, or the names are lost on restart." + "\n" +
-         "THEN: add studies to hidden_chart1 (ShowAllHiddenWindows to reach it)," + "\n" +
-         "      press this hotkey again to re-park it, and Save Desktop again.");
-}
+MsgLog("10-ensure: montage1 and hidden_chart1 checked; hidden_chart1 parked");
 
 
 // ---- HOTKEY B : VERIFY ------------------------------------------------------

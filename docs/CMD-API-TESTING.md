@@ -86,6 +86,30 @@ because the `Error` line is only written to the log at the moment the dialog clo
 - **`GetWindowObj()` with no argument** returned the montage, not the chart that was created
   last, and during HOTKEY A it returned nothing at all until a `Wait(500)`. Treat it as
   unreliable; always address windows by name.
+- **It is a race, and it renames the wrong window (2026-12-11, 5.8.5.1).** `NewWindow X;
+  Wait(500); $w = GetWindowObj(); $w.name = "..."` put the new name on an existing window
+  three times in one evening: injected with `SCRIPT montage1` at 17:00 ET (montage1 became
+  `hidden_chart1`), and pressed by hand at 17:23 and 17:36. Afterwards the montage carried
+  `hidden_chart1`, a non-chart window carried `montage1`, and the park step in the old
+  HOTKEY A threw the montage off-screen with its title bar off. **(log)** for each press
+  and for `desktop-load: MISSING montage1=1` at 17:36:22. A guard comparing
+  `GetWindowTitle()` with `Obj:TradeWindowObject` did not catch it: on 5.8.5.1
+  `GetWindowTitle()` returns the title-bar text (`DELL 301.2 -- 301.34 Dell Technologies…`),
+  not the type string. **No script names a window it just created**; create and name by
+  hand, then Save Desktop.
+- **Renaming by name is safe.** `$w = GetWindowObj("old"); $w.name = "new";` over `SCRIPT`
+  repaired the swap through a temporary name (`swap_tmp`), since names must be unique.
+  **(log)** 17:54:30–34.
+- **`.Route` tells a montage from a chart.** On a montage it returns the route
+  (`REB25L`); on a chart it returns `Obj:ChartWindowObject` with **no** script error; on a
+  window of another type it logs `ScriptError:1 Properity Route not exist!` and returns
+  `Obj:WindowObject`. **(log)** 2026-12-11 on two montages, two charts and one orphan.
+- **`GetStudyVal` names are exact and case-sensitive.** On a chart whose ATR study is named
+  `ATR14`: `ATR14` → 0.1332, `atr14` and `ATR(14)` → no value, `atr` → 0. A new chart with
+  no symbol returns 0 for every study until it has one. **(log)** 2026-12-11.
+- **A modal anywhere in DAS stalls the API**, not only a ScriptError dialog: a `MsgBox` in
+  the Desktop Load Script and an open Setup/config window both queued every command until
+  closed (2026-12-11). Keep load scripts to `MsgLog`.
 
 ## Test loop for a script
 

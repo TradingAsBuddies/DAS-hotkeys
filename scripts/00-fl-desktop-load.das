@@ -67,7 +67,8 @@ MsgBox("FL desktop loaded." + "\n" +
        "armed = " + $FL_ARMED);
 
 // ---- Default-desktop check --------------------------------------------------
-// Checks only; 10-ensure-default-desktop.das creates. See docs/DEFAULT-DESKTOP.md.
+// Checks only. Windows are created and named by hand (10-ensure no longer creates:
+// naming race, 2026-12-11). See docs/DEFAULT-DESKTOP.md.
 // VERIFIED 2026-09-20: GetWindowObj on a missing name returns a non-object, no error.
 // DAS does not register a variable assigned an empty string and rejects a one-line
 // "} else {" (both seen 2026-09-28): numeric flags, multi-line ifs, no else.
@@ -88,5 +89,5 @@ if ($DD_MISS == 0) {
 if ($DD_MISS > 0) {
   MsgLog("desktop-load: MISSING montage1=", $DD_MM, " hidden_chart1=", $DD_MC);
   MsgBox("Default desktop is missing montage1 or hidden_chart1 (see log)." + "\n" +
-         "Run 10-ensure-default-desktop.das HOTKEY A, then File > Save Desktop.");
+         "Name the missing window by hand, then File > Save Desktop.");
 }

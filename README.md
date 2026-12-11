@@ -41,7 +41,7 @@ entirely in one 40-page PDF. This repo is what that language is actually good fo
 | `04-fl-hotkeys.das` | one hotkey per block |
 | `05-fl-cst-test.das` | two throwaway hotkeys, run once by hand |
 | `06-entry-with-slp-stop.das` | two hotkeys — long entry and short entry, each with a 1.5×ATR stop-limit |
-| `10-ensure-default-desktop.das` | three hotkeys — A creates/names `montage1` and `hidden_chart1` if missing, B verifies, C un-hides. See `docs/DEFAULT-DESKTOP.md` |
+| `10-ensure-default-desktop.das` | three hotkeys — A checks `montage1` and `hidden_chart1` (by name and type) and parks the chart, never creating or naming windows; B verifies, C un-hides. See `docs/DEFAULT-DESKTOP.md` |
 | `20-fl-long.das` / `21-fl-short.das` | FL entry with a 1.5×ATR stop-limit, driven by `$FL_SYM` / `$FL_QTY` / `$FL_ATR`; injected by the driver or bound to a hotkey |
 | `22-fl-flatten.das` | per-symbol close at any hour; `Panic` refuses outside market hours |
 | `30-load-shares.das` | montage buttons — LOAD 10/20/30/40/50/100, sets the share box |
