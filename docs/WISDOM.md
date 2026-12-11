@@ -50,7 +50,7 @@ This is the single most important line in the corpus for your montage and chart 
 
 - Right-click a window's title bar, give it a unique name, and `GetWindowObj("thatName")` hands you a handle. That's the whole mechanism.
 - **Names must be unique.** Two windows sharing a name and DAS cannot resolve either. The manual asks for this explicitly.
-- `GetWindowObj()` with no argument returns the most recently created window — **so the manual says; on the build it is a race that can return an existing window instead (2026-12-11, see the correction below and `docs/CMD-API-TESTING.md`). Do not name a window this way.** The manual's two-liner:
+- `GetWindowObj()` with no argument returns the most recently created window — **so the manual says; on the build (5.8.5.1, 2026-12-11) it races and can return an existing window, even after `Wait(500)`. Do not name a window this way; see `docs/DEFAULT-DESKTOP.md`.** The manual's two-liner:
   ```
   NewWindow Montage;
   $m = GetWindowObj();
@@ -63,8 +63,6 @@ This is the single most important line in the corpus for your montage and chart 
 - **Verified on David's build 2026-09-20** (`scripts/10-ensure-default-desktop.das`): `GetWindowObj()` immediately after `NewWindow` returned nothing (`ScriptError:100 Missing Object`), the manual's p.13 two-liner notwithstanding; `Wait(500)` between them is required. `GetWindowObj("missing")` returns a non-object with no script error, so `if (isObject($w) == 0)` is a safe existence check; `.name` is writable on a chart window, not just a montage; a pop-out at `WPos 10000 10000` lands at x 6162 (clamped to the virtual desktop edge), y 10063 (held), so it is off-screen and hidden; `GetRect` pops up `left,top,right,bottom`; `WSize` issued after an off-screen `WPos` does not take, so size before you move.
 
 - **Verified on David's build 2026-09-28** (`scripts/10-ensure-default-desktop.das`, `00-fl-desktop-load.das`): a variable assigned an **empty string is not registered** (`$X = "";` then reading `$X` logs `ScriptError:1 variable $X not exist! use value 0 instead`); initialise with a number or a non-empty sentinel. A **one-line `if (...) { ... } else { ... }` is rejected** at load (`Missing }`); the multi-line form with `}` and `else {` on their own lines has worked since 2026-09-20. **Corrected 2026-10-15:** that rule is too broad. A top-level `} else {` in `22-fl-flatten.das` ran live on 09-25 after the harness joined the file onto one line, and on 5.8.4.4 Beta a nested one-line `if/else` of the same shape parses (probe F5, `docs/spec/grammar.md` §4 row 1). What DAS rejected on 09-28 is unexplained. Window names survive docked or popped out; only `WPos`/`WSize` need a pop-out, and only **File > Save Desktop** makes a name survive a restart (adv guide p.35). After a DAS crash-restart on 09-28 the montage name was gone again; the chart name, saved with the desktop, was not.
-
-- **Corrected 2026-12-11 (5.8.5.1):** `Wait(500)` does not make `NewWindow` + `GetWindowObj()` + `.name` safe. Three times in one evening the name went to an existing window (the montage, and once a non-chart window), injected and pressed by hand alike. `scripts/10` HOTKEY A no longer creates or names windows; windows are named by hand. `.Route` reads `Obj:ChartWindowObject` on a chart with no error, which is how HOTKEY A now refuses to park a montage.
 
 *Sources: das-advanced-hotkey-guide.pdf pp.9, 11–13, 19–21, 35*
 

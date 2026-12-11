@@ -22,15 +22,9 @@
 //   "Give Montage window a name and then save desktop so restarting DAS
 //    will keep montage name"                — das-advanced-hotkey-guide.pdf p.35
 //
-// RACE (2026-12-11, DAS 5.8.5.1). Up to this date HOTKEY A created missing
-// windows with NewWindow; Wait(500); GetWindowObj(); .name = "...". The
-// no-argument GetWindowObj() does not reliably return the window just
-// created: it handed back an existing window (the one with focus) three
-// times in one evening, once injected via SCRIPT montage1 and twice pressed
-// by hand. The montage was renamed hidden_chart1, a non-chart window became
-// montage1, and the park step then threw the montage off-screen with its
-// title bar off. No Wait() makes this safe, so no script here names a
-// window it just created. docs/DEFAULT-DESKTOP.md has the account.
+// RACE (2026-12-11): NewWindow + no-arg GetWindowObj() + .name can rename an
+// existing window, whatever the Wait(). No script here names a window it
+// created. Account: docs/DEFAULT-DESKTOP.md; evidence: docs/CMD-API-TESTING.md.
 //
 // TYPE CHECK. Reading .Route returns the route on a montage ("REB25L"), and
 // the type string "Obj:ChartWindowObject" on a chart, with no script error
@@ -104,10 +98,7 @@ MsgLog("10-ensure: montage1 and hidden_chart1 checked; hidden_chart1 parked");
 
 
 // ---- HOTKEY B : VERIFY ------------------------------------------------------
-// Read-only. On a fresh desktop, run BEFORE A: if you get a script error and
-// no log line at all, GetWindowObj throws on a missing name and the isObject
-// guards in A and in 00 need rework. After A: confirms both exist and where
-// the chart really is.
+// Read-only. Confirms both names resolve and where the chart really is.
 
 $dd_vm = GetWindowObj("montage1");
 $dd_vc = GetWindowObj("hidden_chart1");
@@ -115,10 +106,8 @@ $dd_vc = GetWindowObj("hidden_chart1");
 MsgLog("10-verify: isObject(montage1) = ", isObject($dd_vm));
 MsgLog("10-verify: isObject(hidden_chart1) = ", isObject($dd_vc));
 
-// If GetWindowObj("missing") ever falls back to "the most recently created
-// window" (the no-arg behaviour, adv guide p.13), isObject would return 1 for
-// a window that is NOT montage1 and HOTKEY A would never create anything.
-// The title and name lines below expose that: they must say montage1.
+// The name lines must say montage1 / hidden_chart1. Titles are title-bar
+// text on 5.8.5.1, not names.
 if (isObject($dd_vm) == 1) {
   MsgLog("10-verify: montage1 title = ", $dd_vm.GetWindowTitle());
   MsgLog("10-verify: montage1 name  = ", $dd_vm.name);
@@ -135,7 +124,7 @@ if (isObject($dd_vc) == 1) {
          "Off-screen = hidden. On-screen = Windows clamped it; edit the" + "\n" +
          "WPos 10000 10000 line in HOTKEY A and press A again.");
 } else {
-  MsgBox("hidden_chart1 NOT found. Run HOTKEY A, then File > Save Desktop.");
+  MsgBox("hidden_chart1 NOT found. Open a chart, name it hidden_chart1 by hand, then File > Save Desktop.");
 }
 
 
