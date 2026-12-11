@@ -34,11 +34,16 @@ its own reason.
 
 10. Scripts obey DAS: no single quotes, no user functions, lower-case keywords, `;` after
     every statement in a block, `SetPopOut Y` before `WPos` / `WSize`, `Wait()` after
-    `NewWindow`, one `Send()` per second, `MsgLog` not `MsgBox` in anything that may be
+    `NewWindow` (it lets the window appear; it does not make §11's naming safe), one
+    `Send()` per second, `MsgLog` not `MsgBox` in anything that may be
     injected. `&&` and `\|\|` are allowed, but a condition that mixes them is fully
     parenthesised: DAS gives them one precedence, left to right (`docs/spec/grammar.md`
     §3.9). Command arguments are literal; a computed argument goes through `Exec`.
-11. Windows are addressed by name. `GetWindowObj()` without an argument is not trusted.
+11. Windows are addressed by name. `GetWindowObj()` without an argument is not trusted,
+    and **no script or tool names a window it created**: the operator names windows by
+    hand. `NewWindow` + `GetWindowObj()` + `.name` renamed existing windows on 2026-11-19
+    and 2026-12-11, whatever the `Wait()` (`docs/DEFAULT-DESKTOP.md`). Renaming a window
+    fetched by its name is allowed.
 12. Per-chart state lives on the chart's `data` object; globals hold operator settings only.
 13. Tools read the host and port from the environment and cross-check the port against
     DAS's own configuration. Nothing is hardcoded, nothing is derived from a routing table.
