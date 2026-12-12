@@ -125,4 +125,5 @@ if ($M3_OS.oid == 0) {
   MsgBox("NO STOP - " + $sym + " - AH STOP was not accepted");
   return;
 }
+$M3_TGT = 0;
 MsgLog("AHSTOP done ", $sym, ": one LimitP stop for ", $pos, " at ", $stop, ", oid ", $M3_OS.oid, " (check Orders: exactly one order)");

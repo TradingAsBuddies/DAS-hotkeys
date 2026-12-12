@@ -48,6 +48,7 @@ if ($sym == "") { MsgLog("EXIT cancel refused: no symbol"); return; }
 $acc = GetAccountObj($m.Account);
 if (isObject($acc) == 0) { MsgLog("EXIT cancel refused: no account object"); return; }
 $acc.CancelOrder("BUY|SELL", $sym);
+$M3_TGT = 0;
 MsgLog("EXIT cancel sent for ", $sym, " (check Orders)");
 
 
@@ -85,6 +86,7 @@ if ($side == "X") { MsgLog("EXIT flatten REFUSED ", $sym, ": side not recorded, 
 // cancel first, so a resting stop cannot fill on top of the close
 $acc = GetAccountObj($m.Account);
 if (isObject($acc) == 1) { $acc.CancelOrder("BUY|SELL", $sym); }
+$M3_TGT = 0;
 Wait(1100);
 
 $px = Round($m.BID - $closeSlip, 2);

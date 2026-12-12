@@ -25,6 +25,13 @@
 //      filled target takes its share of the stop with it. Three plain
 //      limit targets beside one full-size stop would leave that stop too
 //      large after the first target fills.
+//      RGM, not RG, since 2026-11-22: the range MARKET order. With RG a
+//      touched target becomes a limit at the target price; in replay that
+//      day price touched 1R, the limit did not fill, the order had no stop
+//      leg any more, and that third rode through the stop unprotected
+//      (planned -1R, actual -1.52R) [V]. With RGM a touched price sends a
+//      market order. The operator approved a market order on these exits.
+//      RGM is UNTESTED [I]; expect it to be refused outside regular hours.
 //   4. Reads the order id DAS writes onto each order object once it accepts
 //      the order. A missing id means that third has no stop: it says so in
 //      the log and in a box. A refused order also raises a DAS dialog that
@@ -120,7 +127,7 @@ if ($m.POS != $pos) { $M3_BUSY = 0; MsgLog("TARGETS STOPPED ", $sym, ": POS chan
 // stop price first, then the target, on both sides (see the header)
 $o1 = $side + " " + $q;
 $o1 = $o1 + " " + $sym;
-$o1 = $o1 + " RG " + $stop;
+$o1 = $o1 + " RGM " + $stop;
 $o1 = $o1 + " " + $t1;
 $o1 = $o1 + " D+";
 $M3_OA = NewOrderObj($o1);
@@ -131,7 +138,7 @@ Wait(1100);
 
 $o2 = $side + " " + $q;
 $o2 = $o2 + " " + $sym;
-$o2 = $o2 + " RG " + $stop;
+$o2 = $o2 + " RGM " + $stop;
 $o2 = $o2 + " " + $t2;
 $o2 = $o2 + " D+";
 $M3_OB = NewOrderObj($o2);
@@ -142,7 +149,7 @@ Wait(1100);
 
 $o3 = $side + " " + $q3;
 $o3 = $o3 + " " + $sym;
-$o3 = $o3 + " RG " + $stop;
+$o3 = $o3 + " RGM " + $stop;
 $o3 = $o3 + " " + $t3;
 $o3 = $o3 + " D+";
 $M3_OC = NewOrderObj($o3);
@@ -163,5 +170,12 @@ if ($bad > 0) {
   MsgBox("CHECK ORDERS - " + $sym + " - range order not accepted");
   return;
 }
+// what was placed, for MOVE STOP (script 45): it rebuilds the targets still open
+$M3_TGT = 1;
+$M3_Q1 = $q;
+$M3_Q3 = $q3;
+$M3_T1 = $t1;
+$M3_T2 = $t2;
+$M3_T3 = $t3;
 $M3_BUSY = 0;
 MsgLog("TARGETS sent for ", $sym, ": ", $q, " + ", $q, " + ", $q3, " (check Orders: 3 range orders)");

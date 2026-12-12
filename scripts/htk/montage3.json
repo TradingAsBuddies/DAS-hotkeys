@@ -88,6 +88,60 @@
         "bg": "yellow",
         "row": 1
       }
+    },
+    {
+      "name": "m3.movestop",
+      "key": "",
+      "source": "scripts/45-montage3-move-stop.das",
+      "button": {
+        "window": "montage3",
+        "label": "MOVE STOP",
+        "name": "m3_movestop",
+        "fg": "white",
+        "bg": "red",
+        "row": 1
+      }
+    },
+    {
+      "name": "m3.widenstop",
+      "key": "",
+      "source": "scripts/46-montage3-widen-stop.das",
+      "button": {
+        "window": "montage3",
+        "label": "STOP +FIB",
+        "name": "m3_widenstop",
+        "fg": "black",
+        "bg": "yellow",
+        "row": 1
+      }
+    },
+    {
+      "name": "m3.long_stop",
+      "key": "",
+      "source": "scripts/47-montage3-stop-entry.das",
+      "block": "A",
+      "button": {
+        "window": "montage3",
+        "label": "LONG @STOP",
+        "name": "m3_long_stop",
+        "fg": "black",
+        "bg": "green",
+        "row": 0
+      }
+    },
+    {
+      "name": "m3.short_stop",
+      "key": "",
+      "source": "scripts/47-montage3-stop-entry.das",
+      "block": "B",
+      "button": {
+        "window": "montage3",
+        "label": "SHORT @STOP",
+        "name": "m3_short_stop",
+        "fg": "white",
+        "bg": "red",
+        "row": 0
+      }
     }
   ],
   "panels": [
