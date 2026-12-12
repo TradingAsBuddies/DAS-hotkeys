@@ -47,6 +47,13 @@ Gitignored on purpose: `backtest/bars/` (Polygon-licensed), `docs/manuals/*.pdf`
 `INTENT.md` (2026-10) widens the goal to a DSL documentation project: language reference,
 cookbook, tutorial, and an Emacs `dastrader-mode`. The grammar is the foundation for all four.
 
+## Script work goes to the `das-hotkeys-expert` agent
+
+Writing, reviewing, debugging or explaining a `.das` script, a montage or chart button, or an
+`.htk` / `.cbf` build: use the `das-hotkeys-expert` agent (`.claude/agents/`). It follows a fixed
+playbook and keeps its lessons in `.claude/agent-memory/das-hotkeys-expert/MEMORY.md`. It never
+sends an order unless told the operator approved that exact test.
+
 ## Intent
 
 Per `INTENT.md`: **DASTRADER scripts and explanations of scripts.** DAS Trader is the
