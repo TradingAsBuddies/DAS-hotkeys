@@ -12,7 +12,8 @@ Display the CMD API Can Write"). It sends no order and the button runs no script
 
 The tile shows the newest SPY box read from TODAY (exchange date), no older than --max-age
 minutes. Anything else, including a premarket record (box null) or a producer UNAVAILABLE,
-shows UNAVAILABLE. It never guesses and never carries a box forward from yesterday.
+shows UNAVAILABLE. It never guesses and never carries a box forward from yesterday. On a weekday
+before 10:00 ET with no read yet, the gray tile reads "BOX: FIRST READ BY 10:00" instead.
 
 Setup: a Text-type hot button named `dash_box` (--button) on the window `montage1` (--window).
 Run with DAS_DIR set to the running install so the harness reads the right log.
@@ -38,6 +39,9 @@ BOXES = ("HSLW", "LSHW", "LSLW", "HSHW")
 COLORS = {"HSLW": ("Green", "White"), "LSHW": ("Red", "White"), "LSLW": ("Yellow", "Black"),
           "HSHW": ("Blue", "White"), "UNAVAILABLE": ("Gray", "White")}
 OK_TAG = "DASH box ok"
+# Market Vision's open check runs at 09:45 ET and waits for its minute bars, which run about
+# 15 minutes behind. Before this time "no read yet" is normal, so the tile says when to expect one.
+FIRST_READ = dt.time(10, 0)
 
 
 def read_box(now: dt.datetime, max_age: dt.timedelta, path: Path = LOG) -> tuple[str, str]:
@@ -67,6 +71,9 @@ def read_box(now: dt.datetime, max_age: dt.timedelta, path: Path = LOG) -> tuple
         if qqq and qqq != box:
             label += f" Q:{qqq}"
         return box, label
+    local = now.astimezone(ET)
+    if local.weekday() < 5 and local.time() < FIRST_READ:
+        return "UNAVAILABLE", f"BOX: FIRST READ BY {FIRST_READ:%H:%M}"
     return "UNAVAILABLE", "BOX: UNAVAILABLE"
 
 

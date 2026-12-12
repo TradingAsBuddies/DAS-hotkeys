@@ -58,7 +58,7 @@ never guesses.
 
 | Tile | Shows | Source | On failure | State |
 |---|---|---|---|---|
-| `dash_box` | SPY four-box, QQQ when it disagrees, time of read | Market Vision `vision-log.jsonl` | `BOX: UNAVAILABLE`, `BOX STALE hh:mm` | **[V]** running as `four-box-feeder.service` |
+| `dash_box` | SPY four-box, QQQ when it disagrees, time of read | Market Vision `vision-log.jsonl` | `BOX: UNAVAILABLE`, `BOX STALE hh:mm`, `BOX: FIRST READ BY 10:00` on a weekday before the first read is due | **[V]** running as `four-box-feeder.service` |
 | `dash_r` | Session realized R for the paper account, and the intraday peak | `%POS` Realized per symbol ÷ R from R-CONFIG | `R: UNAVAILABLE` | **[I]** `%POS` carries Realized (`das_flat_check.py` reads it); not yet summed live |
 | `dash_ladder` | Ladder level 0–3, the trigger that fired, the stand-down end time | T1 per-symbol −1R and T2 2R peak drawdown from `%POS`; T3 three losing round trips from `%TRADE` | `LADDER: UNAVAILABLE` (and gate closes, below) | **[I]** |
 | `dash_lock` | Symbols at −1R today, up to three | `%POS` per-symbol Realized | `LOCK: UNAVAILABLE` | **[I]** |
