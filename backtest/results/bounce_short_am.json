@@ -1,0 +1,132 @@
+{
+ "args": {
+  "symbols": "NVDA,AMD,TSLA,META,MSTR,SMCI",
+  "start": "2023-09-25",
+  "end": "2026-11-20",
+  "side": "short",
+  "bounce": 1.0,
+  "max_age": 15,
+  "min_r": 0.5,
+  "max_r": 3.0,
+  "targets": "entry",
+  "be": false,
+  "hold": 0,
+  "trend": true,
+  "room": 0,
+  "round_step": 0,
+  "pause": 2,
+  "gate": "09:45",
+  "last": "12:00",
+  "eod": "15:55",
+  "slip": 0.05,
+  "out": "results/bounce_short_am.json",
+  "quiet": false
+ },
+ "stats": {
+  "NVDA": {
+   "trades": 638,
+   "net_r": -27.0,
+   "avg_r": -0.042,
+   "win_pct": 35.1,
+   "avg_win": 1.55,
+   "avg_loss": -0.9,
+   "hit1r": 48.7,
+   "exits": {
+    "stop": 441,
+    "target": 136,
+    "time": 61
+   },
+   "avg_stop_atr": 1.46
+  },
+  "AMD": {
+   "trades": 600,
+   "net_r": -51.9,
+   "avg_r": -0.086,
+   "win_pct": 33.5,
+   "avg_win": 1.52,
+   "avg_loss": -0.9,
+   "hit1r": 47.7,
+   "exits": {
+    "stop": 411,
+    "time": 73,
+    "target": 116
+   },
+   "avg_stop_atr": 1.51
+  },
+  "TSLA": {
+   "trades": 632,
+   "net_r": -24.1,
+   "avg_r": -0.038,
+   "win_pct": 35.0,
+   "avg_win": 1.55,
+   "avg_loss": -0.89,
+   "hit1r": 48.6,
+   "exits": {
+    "target": 129,
+    "time": 61,
+    "stop": 442
+   },
+   "avg_stop_atr": 1.41
+  },
+  "META": {
+   "trades": 608,
+   "net_r": -17.4,
+   "avg_r": -0.029,
+   "win_pct": 34.2,
+   "avg_win": 1.59,
+   "avg_loss": -0.87,
+   "hit1r": 48.5,
+   "exits": {
+    "stop": 433,
+    "target": 133,
+    "time": 42
+   },
+   "avg_stop_atr": 1.4
+  },
+  "MSTR": {
+   "trades": 681,
+   "net_r": 43.3,
+   "avg_r": 0.064,
+   "win_pct": 37.7,
+   "avg_win": 1.58,
+   "avg_loss": -0.85,
+   "hit1r": 54.0,
+   "exits": {
+    "target": 158,
+    "stop": 469,
+    "time": 54
+   },
+   "avg_stop_atr": 1.46
+  },
+  "SMCI": {
+   "trades": 589,
+   "net_r": -111.2,
+   "avg_r": -0.189,
+   "win_pct": 32.3,
+   "avg_win": 1.45,
+   "avg_loss": -0.97,
+   "hit1r": 43.8,
+   "exits": {
+    "stop": 422,
+    "time": 75,
+    "target": 92
+   },
+   "avg_stop_atr": 1.64
+  }
+ },
+ "all": {
+  "trades": 3748,
+  "net_r": -188.3,
+  "avg_r": -0.05,
+  "win_pct": 34.7,
+  "avg_win": 1.54,
+  "avg_loss": -0.9,
+  "hit1r": 48.7,
+  "exits": {
+   "stop": 2618,
+   "target": 764,
+   "time": 366
+  },
+  "avg_stop_atr": 1.48
+ }
+}
