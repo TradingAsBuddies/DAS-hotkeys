@@ -1,0 +1,36 @@
+# Example with made-up symbol and levels: LONG, ORB-high reclaim
+id = "2026-01-05-XYZ-L1"
+date = "2026-01-05"
+symbol = "XYZ"
+side = "LONG"
+account = "SIM"
+window = { start = "09:45", kill = "11:00" }
+flat_by = "15:50"
+
+[[when]]
+type = "orb_break"
+minutes = 15
+edge = "high"
+
+[[when]]
+type = "reclaim"
+level = 100.45
+
+[[when]]
+type = "close_hold"
+level = 100.12
+bar_minutes = 5
+
+[[when]]
+type = "vision_not"
+verdicts = ["TREND-DOWN"]
+
+[risk]
+atr_mult = 1.5
+atr_bars = 5
+atr_len = 14
+
+[exit]
+targets = ["2R", 102.0]
+scale = [0.5, 0.5]
+breakeven_after = "1R"
