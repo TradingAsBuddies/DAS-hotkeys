@@ -30,6 +30,7 @@ sys.path.insert(0, str(HERE.parent))
 
 import chartbook  # noqa: E402
 from das_script_test import load_env  # noqa: E402
+import backoff  # noqa: E402
 
 API = "https://api.notion.com/v1"
 VERSION = "2022-06-28"
@@ -53,8 +54,16 @@ class Notion:
             headers["Content-Type"] = ctype
         req = urllib.request.Request(API + path, data=body, method=method, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return json.load(r)
+            # A 429 means Notion did nothing, so it is safe to send again, more slowly each time.
+            # Other failures are not retried: a write may already have been applied.
+            for attempt in range(backoff.TRIES):
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        return json.load(r)
+                except urllib.error.HTTPError as e:
+                    if e.code != 429 or attempt == backoff.TRIES - 1:
+                        raise
+                    backoff.wait(attempt, retry_after=e.headers.get("Retry-After"))
         except urllib.error.HTTPError as e:
             raise NotionError(f"{method} {path}: HTTP {e.code} {e.read().decode(errors='replace')[:300]}") from None
         except urllib.error.URLError as e:

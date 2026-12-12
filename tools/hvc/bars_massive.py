@@ -17,6 +17,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import backoff  # noqa: E402
+
 ET = ZoneInfo("America/New_York")
 REPO = Path(__file__).resolve().parents[2]
 CACHE = REPO / "backtest" / "bars" / "daily"
@@ -48,13 +52,13 @@ def _get(url: str, key: str, tries: int = 5) -> dict:
             with urllib.request.urlopen(full, timeout=60) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as exc:
-            if exc.code == 429 and attempt < tries - 1:
-                time.sleep(15)
+            if exc.code in backoff.RETRY_STATUS and attempt < tries - 1:
+                backoff.wait(attempt, retry_after=exc.headers.get("Retry-After"))
                 continue
             raise MassiveError(f"HTTP {exc.code} from Massive for {url}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             if attempt < tries - 1:
-                time.sleep(3 * (attempt + 1))
+                backoff.wait(attempt)
                 continue
             raise MassiveError(f"Massive unreachable for {url}: {exc}") from None
     raise MassiveError(f"Massive retries exhausted for {url}")

@@ -21,6 +21,9 @@ from pathlib import Path
 import requests
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import backoff  # noqa: E402
+
 HERE   = Path(__file__).resolve().parent
 OUT    = HERE / "bars"
 OUT.mkdir(exist_ok=True)
@@ -43,13 +46,13 @@ def fetch(symbol: str) -> pd.DataFrame:
             try:
                 r = requests.get(url, params={"apiKey": KEY}, timeout=90)
                 if r.status_code == 429:
-                    time.sleep(20); continue
+                    backoff.wait(attempt, retry_after=r.headers.get("Retry-After")); continue
                 r.raise_for_status()
                 break
             except Exception as e:
                 if attempt == 4:
                     raise
-                time.sleep(5 * (attempt + 1))
+                backoff.wait(attempt)
         j = r.json()
         got = j.get("results") or []
         rows.extend(got)
